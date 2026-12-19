@@ -112,6 +112,7 @@ function WorkspaceApp() {
   const [loadingData, setLoadingData] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [viewingPublicWorld, setViewingPublicWorld] = useState(false);
 
   const primaryDomain = profile?.primaryDomain || 'nao.one';
 
@@ -274,13 +275,15 @@ function WorkspaceApp() {
     );
   }
 
-  if (!user) {
+  if (!user || viewingPublicWorld) {
     return (
       <PixelWorldEntrance
         onSignIn={handleSignIn}
         signingIn={signingIn}
         authError={authError}
         primaryDomain={primaryDomain}
+        isSignedIn={Boolean(user)}
+        onReturnToWorkspace={() => setViewingPublicWorld(false)}
       />
     );
   }
@@ -315,6 +318,7 @@ function WorkspaceApp() {
       }}
       onOpenSearch={() => setSearchOpen(true)}
       onOpenHelp={() => setHelpOpen(true)}
+      onViewPublicWorld={() => setViewingPublicWorld(true)}
     >
       {toast && (
         <div

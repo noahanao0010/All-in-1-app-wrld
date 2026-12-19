@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   Archive,
   Bot,
+  Box,
   FolderKanban,
   Globe,
   Hammer,
@@ -43,6 +44,7 @@ export function WorldLayout({
   onQuickAdd,
   onOpenSearch,
   onOpenHelp,
+  onViewPublicWorld,
   children,
 }: {
   activeNav: NavSection;
@@ -54,6 +56,7 @@ export function WorldLayout({
   onQuickAdd: () => void;
   onOpenSearch: () => void;
   onOpenHelp: () => void;
+  onViewPublicWorld?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -138,6 +141,17 @@ export function WorldLayout({
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              {onViewPublicWorld && (
+                <button
+                  type="button"
+                  onClick={onViewPublicWorld}
+                  aria-label="Open public 3D world view"
+                  className="world-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0"
+                >
+                  <Box className="h-3.5 w-3.5 text-[#1D5BD6]" />
+                  <span className="hidden lg:inline">3D World</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenSearch}
