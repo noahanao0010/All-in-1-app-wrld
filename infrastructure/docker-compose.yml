@@ -1,0 +1,39 @@
+# NAO ONE — Self-Hosted Production Docker Compose Blueprint
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - nao-edge
+
+  nao-control-plane:
+    build:
+      context: ..
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    volumes:
+      - nao_data:/app/.nao-data
+    networks:
+      - nao-edge
+      - nao-internal
+
+volumes:
+  caddy_data:
+  caddy_config:
+  nao_data:
+
+networks:
+  nao-edge:
+  nao-internal:
+    internal: true

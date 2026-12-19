@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isParentProjectOwner(projectId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation blueprints (never call existing()/diff() inside these)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'primaryDomain', 'reducedMotion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'primaryDomain', 'reducedMotion', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.primaryDomain is string && data.primaryDomain.size() >= 3 && data.primaryDomain.size() <= 120
+        && data.primaryDomain.matches('^[a-zA-Z0-9.-]+$')
+        && data.reducedMotion is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'slug', 'description', 'category', 'framework',
+          'sourceType', 'sourceReference', 'status', 'currentVersion',
+          'productionUrl', 'devUrl', 'buildCommand', 'startCommand',
+          'runtimeVersion', 'port', 'isFavorite', 'buildingColor',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'slug', 'description', 'category', 'framework',
+          'sourceType', 'sourceReference', 'status', 'currentVersion',
+          'productionUrl', 'devUrl', 'buildCommand', 'startCommand',
+          'runtimeVersion', 'port', 'isFavorite', 'buildingColor',
+          'lastOpenedAt', 'lastDeployedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 48
+        && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.description is string && data.description.size() <= 400
+        && data.category in ['website', 'web-app', 'api', 'tool', 'game', 'portfolio']
+        && data.framework in ['static', 'react', 'vite', 'nextjs', 'nodejs', 'express', 'fastapi', 'flask', 'custom']
+        && data.sourceType in ['static', 'template', 'zip', 'github']
+        && data.sourceReference is string && data.sourceReference.size() <= 300
+        && data.status in ['draft', 'building', 'online', 'stopped', 'failed', 'archived']
+        && data.currentVersion is string && data.currentVersion.size() <= 40
+        && data.productionUrl is string && data.productionUrl.size() <= 240
+        && data.devUrl is string && data.devUrl.size() <= 240
+        && data.buildCommand is string && data.buildCommand.size() <= 160
+        && data.startCommand is string && data.startCommand.size() <= 160
+        && data.runtimeVersion is string && data.runtimeVersion.size() <= 40
+        && data.port is int && data.port >= 80 && data.port <= 65535
+        && data.isFavorite is bool
+        && data.buildingColor in ['meadow', 'launch', 'workshop', 'observatory', 'berry', 'slate']
+        && (!('lastOpenedAt' in data) || data.lastOpenedAt is timestamp)
+        && (!('lastDeployedAt' in data) || data.lastDeployedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeployment(data, parentProjectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'version', 'branchOrRef', 'status',
+          'stage', 'errorSummary', 'deploymentUrl', 'artifactType', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'version', 'branchOrRef', 'status',
+          'stage', 'errorSummary', 'deploymentUrl', 'artifactType',
+          'createdAt', 'completedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == parentProjectId && isValidId(data.projectId)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.branchOrRef is string && data.branchOrRef.size() <= 100
+        && data.status in ['queued', 'running', 'online', 'failed', 'cancelled', 'superseded']
+        && data.stage is string && data.stage.size() <= 64
+        && data.errorSummary is string && data.errorSummary.size() <= 600
+        && data.deploymentUrl is string && data.deploymentUrl.size() <= 240
+        && data.artifactType in ['live_static', 'container_bundle']
+        && data.createdAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function isValidEnvKey(data, parentProjectId) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'key', 'maskedValue', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'key', 'maskedValue', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId == parentProjectId && isValidId(data.projectId)
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64
+        && data.key.matches('^[A-Z_][A-Z0-9_]*$')
+        && data.maskedValue is string && data.maskedValue.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDomainRoute(data) {
+      return data.keys().hasAll(['ownerId', 'projectId', 'hostname', 'routeMode', 'verificationStatus', 'tlsStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectId', 'hostname', 'routeMode', 'verificationStatus', 'tlsStatus', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && isValidId(data.projectId)
+        && data.hostname is string && data.hostname.size() >= 3 && data.hostname.size() <= 160
+        && data.hostname.matches('^[a-z0-9.-]+$')
+        && data.routeMode in ['subdomain', 'path']
+        && data.verificationStatus in ['local_route', 'pending_dns', 'verified']
+        && data.tlsStatus in ['not_configured', 'pending', 'active']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.targetType in ['project', 'deployment', 'domain', 'env', 'settings', 'system']
+        && data.targetId is string && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User profiles (owner isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'primaryDomain', 'reducedMotion', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(projectId) && isOwner(existing().ownerId)
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit details / config
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'category', 'framework', 'sourceReference',
+            'buildCommand', 'startCommand', 'runtimeVersion', 'port',
+            'buildingColor', 'isFavorite', 'updatedAt'
+          ]) ||
+          // Action: Toggle favorite
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
+          // Action: Mark opened
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastOpenedAt', 'updatedAt']) ||
+          // Action: Deployment status update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'currentVersion', 'productionUrl', 'devUrl', 'lastDeployedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(projectId) && isOwner(existing().ownerId);
+
+      // Subcollection: Deployments (Master Gate to parent project)
+      match /deployments/{deploymentId} {
+        allow get: if isValidId(projectId) && isValidId(deploymentId)
+          && isOwner(existing().ownerId)
+          && isParentProjectOwner(projectId);
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentProjectOwner(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(deploymentId)
+          && isValidDeployment(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && isParentProjectOwner(projectId);
+        allow update: if isVerified() && isValidId(projectId) && isValidId(deploymentId)
+          && isOwner(existing().ownerId)
+          && isValidDeployment(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && isParentProjectOwner(projectId)
+          && (
+            // Terminal lock: failed/cancelled deployments cannot return to running
+            !(existing().status in ['failed', 'cancelled'] && incoming().status == 'running')
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'stage', 'errorSummary', 'deploymentUrl', 'artifactType', 'completedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(deploymentId)
+          && isOwner(existing().ownerId)
+          && isParentProjectOwner(projectId);
+      }
+
+      // Subcollection: Env Key Metadata (no plaintext secrets)
+      match /envKeys/{keyId} {
+        allow get: if isValidId(projectId) && isValidId(keyId)
+          && isOwner(existing().ownerId)
+          && isParentProjectOwner(projectId);
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isParentProjectOwner(projectId);
+        allow create: if isVerified() && isValidId(projectId) && isValidId(keyId)
+          && isValidEnvKey(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isParentProjectOwner(projectId);
+        allow update: if isVerified() && isValidId(projectId) && isValidId(keyId)
+          && isOwner(existing().ownerId)
+          && isValidEnvKey(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isParentProjectOwner(projectId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['maskedValue', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(keyId)
+          && isOwner(existing().ownerId)
+          && isParentProjectOwner(projectId);
+      }
+    }
+
+    // 3. Domain routes
+    match /domains/{domainId} {
+      allow get: if isValidId(domainId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(domainId)
+        && isValidDomainRoute(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isParentProjectOwner(incoming().projectId);
+      allow update: if isVerified() && isValidId(domainId) && isOwner(existing().ownerId)
+        && isValidDomainRoute(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['hostname', 'routeMode', 'verificationStatus', 'tlsStatus', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(domainId) && isOwner(existing().ownerId);
+    }
+
+    // 4. Audit logs (append-only, immutable)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

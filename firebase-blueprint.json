@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Single-owner NAO ONE platform profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "primaryDomain": { "type": "string", "minLength": 3, "maxLength": 120, "pattern": "^[a-zA-Z0-9.-]+$" },
+        "reducedMotion": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "primaryDomain", "reducedMotion", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "An independent software application managed and deployed inside NAO ONE.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 48, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "description": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "enum": ["website", "web-app", "api", "tool", "game", "portfolio"] },
+        "framework": { "type": "string", "enum": ["static", "react", "vite", "nextjs", "nodejs", "express", "fastapi", "flask", "custom"] },
+        "sourceType": { "type": "string", "enum": ["static", "template", "zip", "github"] },
+        "sourceReference": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["draft", "building", "online", "stopped", "failed", "archived"] },
+        "currentVersion": { "type": "string", "maxLength": 40 },
+        "productionUrl": { "type": "string", "maxLength": 240 },
+        "devUrl": { "type": "string", "maxLength": 240 },
+        "buildCommand": { "type": "string", "maxLength": 160 },
+        "startCommand": { "type": "string", "maxLength": 160 },
+        "runtimeVersion": { "type": "string", "maxLength": 40 },
+        "port": { "type": "integer" },
+        "isFavorite": { "type": "boolean" },
+        "buildingColor": { "type": "string", "enum": ["meadow", "launch", "workshop", "observatory", "berry", "slate"] },
+        "lastOpenedAt": { "type": "string", "format": "date-time" },
+        "lastDeployedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "slug", "description", "category", "framework", "sourceType", "sourceReference", "status", "currentVersion", "productionUrl", "devUrl", "buildCommand", "startCommand", "runtimeVersion", "port", "isFavorite", "buildingColor", "createdAt", "updatedAt"]
+    },
+    "Deployment": {
+      "title": "Deployment",
+      "description": "A versioned deployment record belonging to a project.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "branchOrRef": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["queued", "running", "online", "failed", "cancelled", "superseded"] },
+        "stage": { "type": "string", "maxLength": 64 },
+        "errorSummary": { "type": "string", "maxLength": 600 },
+        "deploymentUrl": { "type": "string", "maxLength": 240 },
+        "artifactType": { "type": "string", "enum": ["live_static", "container_bundle"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "version", "branchOrRef", "status", "stage", "errorSummary", "deploymentUrl", "artifactType", "createdAt"]
+    },
+    "EnvKeyMetadata": {
+      "title": "EnvKeyMetadata",
+      "description": "Non-secret key metadata for encrypted environment variables stored server-side.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "key": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "maskedValue": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "key", "maskedValue", "createdAt", "updatedAt"]
+    },
+    "DomainRoute": {
+      "title": "DomainRoute",
+      "description": "Subdomain or path route mapping for an application.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostname": { "type": "string", "minLength": 3, "maxLength": 160, "pattern": "^[a-z0-9.-]+$" },
+        "routeMode": { "type": "string", "enum": ["subdomain", "path"] },
+        "verificationStatus": { "type": "string", "enum": ["local_route", "pending_dns", "verified"] },
+        "tlsStatus": { "type": "string", "enum": ["not_configured", "pending", "active"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectId", "hostname", "routeMode", "verificationStatus", "tlsStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable platform audit log record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "targetType": { "type": "string", "enum": ["project", "deployment", "domain", "env", "settings", "system"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner profile and workspace preferences strictly isolated to the owner UID."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Independent applications owned by the signed-in user."
+    },
+    "/projects/{projectId}/deployments/{deploymentId}": {
+      "schema": { "$ref": "#/entities/Deployment" },
+      "description": "Versioned deployment records scoped to a parent project."
+    },
+    "/projects/{projectId}/envKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/EnvKeyMetadata" },
+      "description": "Metadata for encrypted environment secrets; plaintext values are never stored in Firestore."
+    },
+    "/domains/{domainId}": {
+      "schema": { "$ref": "#/entities/DomainRoute" },
+      "description": "Domain and path routing rules owned by the signed-in user."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only audit log entries for owner actions."
+    }
+  }
+}

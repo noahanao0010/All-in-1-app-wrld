@@ -1,0 +1,17 @@
+# NAO ONE — Caddy Reverse Proxy with Automatic HTTPS
+# Requires DNS A records: @ -> <VPS_IP> and * -> <VPS_IP>
+
+nao.one {
+  encode zstd gzip
+  reverse_proxy nao-control-plane:3000
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    -Server
+  }
+}
+
+# Example hosted app subdomain (add one block per deployed container):
+# jivanta.nao.one {
+#   reverse_proxy nao-app-jivanta:3000
+# }

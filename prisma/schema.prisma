@@ -1,0 +1,122 @@
+// Target PostgreSQL Relational Blueprint for self-hosted VPS deployments.
+// Note: The live AI Studio runtime uses Firebase Firestore due to Cloud SQL Developer Edition quota limits.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(uuid())
+  email         String     @unique
+  displayName   String
+  passwordHash  String
+  primaryDomain String     @default("nao.one")
+  reducedMotion Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  projects      Project[]
+  auditLogs     AuditLog[]
+}
+
+model Project {
+  id              String                @id @default(uuid())
+  ownerId         String
+  owner           User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name            String
+  slug            String                @unique
+  description     String                @default("")
+  category        String                @default("website")
+  framework       String                @default("static")
+  sourceType      String                @default("static")
+  sourceReference String                @default("")
+  status          String                @default("draft")
+  currentVersion  String                @default("v0.1.0")
+  productionUrl   String                @default("")
+  buildCommand    String                @default("")
+  startCommand    String                @default("")
+  runtimeVersion  String                @default("")
+  port            Int                   @default(80)
+  isFavorite      Boolean               @default(false)
+  buildingColor   String                @default("meadow")
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  deployments     Deployment[]
+  domains         Domain[]
+  envVars         EnvironmentVariable[]
+  backups         Backup[]
+
+  @@index([ownerId, status])
+}
+
+model Deployment {
+  id             String   @id @default(uuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version        String
+  branchOrRef    String   @default("main")
+  status         String
+  stage          String
+  errorSummary   String   @default("")
+  deploymentUrl  String   @default("")
+  artifactType   String   @default("live_static")
+  artifactPath   String   @default("")
+  createdAt      DateTime @default(now())
+  completedAt    DateTime?
+
+  @@index([projectId, createdAt])
+}
+
+model Domain {
+  id                 String   @id @default(uuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hostname           String   @unique
+  routeMode          String   @default("subdomain")
+  verificationStatus String   @default("pending_dns")
+  tlsStatus          String   @default("pending")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model EnvironmentVariable {
+  id             String   @id @default(uuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key            String
+  encryptedValue String
+  iv             String
+  authTag        String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([projectId, key])
+}
+
+model Backup {
+  id         String   @id @default(uuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version    String
+  sizeBytes  Int
+  storageKey String
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  action     String
+  targetType String
+  targetId   String
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}

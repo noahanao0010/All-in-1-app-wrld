@@ -1,0 +1,6 @@
+{
+  "name": "NAO ONE — Pixel World",
+  "description": "Your Digital Playground. A full-stack application hosting, deployment, domain routing, monitoring, and management platform with a cozy 16-bit Pixel World workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
